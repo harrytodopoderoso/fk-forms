@@ -33,6 +33,9 @@ var FK = {
   TAB_RESUMEN: 'Resumen',
   COLS_BASE: ['Fecha', 'Hora', 'Estado', 'Campaña', 'Fuente', 'Medio', 'Anuncio', 'Dispositivo'],
   COLS_FIN: ['Duplicado', 'Segundos', 'Página', 'Referrer', 'ID'],
+  COLS_CONFIG: ['slug', 'pestana', 'activo', 'cierra_el', 'max_respuestas', 'notificar', 'mensaje_cierre',
+    'agenda', 'agenda_dias', 'agenda_horas', 'agenda_duracion', 'agenda_anticipacion',
+    'agenda_ventana', 'agenda_calendario', 'agenda_titulo'],
   CACHE_MIN: 60 * 6
 };
 
@@ -74,6 +77,8 @@ function doGet(e) {
   var data;
   if (p.action === 'status') {
     data = estadoFormulario(p.slug || '');
+  } else if (p.action === 'slots') {
+    data = horariosLibres(p.slug || '');
   } else {
     data = { ok: true, servicio: 'FK Forms', version: 1, hora: new Date().toISOString() };
   }
@@ -167,12 +172,22 @@ function guardar(payload, esParcial) {
     // duplicado por teléfono/email
     var dupInfo = detectarDuplicado(hoja, cabeceras, campos, meta);
 
+    // Cita: se reserva DENTRO del candado, así dos leads no se quedan con la misma hora.
+    // Si el horario se acaba de ocupar NO se pierde el lead: se guarda marcado para que
+    // alguien lo llame y coordine a mano.
+    var cita = null;
+    if (!esParcial && meta.slot) {
+      try { cita = reservarCita(cfg, slug, meta, campos); }
+      catch (eCal) { registrarError(eCal, 'reservarCita'); cita = { ok: false, motivo: 'error' }; }
+    }
+
     var ahora = new Date();
     var tz = ss.getSpreadsheetTimeZone();
     var valores = {};
     valores['Fecha'] = Utilities.formatDate(ahora, tz, 'yyyy-MM-dd');
     valores['Hora'] = Utilities.formatDate(ahora, tz, 'HH:mm:ss');
-    valores['Estado'] = esParcial ? 'Incompleto' : (meta.estado || 'Nuevo');
+    valores['Estado'] = esParcial ? 'Incompleto'
+      : (cita && cita.ok === false ? 'Revisar cita' : (meta.estado || 'Nuevo'));
     valores['Campaña'] = meta.campania || '';
     valores['Fuente'] = meta.fuente || '';
     valores['Medio'] = meta.medio || '';
@@ -203,7 +218,7 @@ function guardar(payload, esParcial) {
 
     if (!esParcial && !dupInfo.esDup) notificar(ss, ajustes, cfg, slug, meta, campos);
 
-    return { ok: true, duplicado: dupInfo.esDup, fila: destino };
+    return { ok: true, duplicado: dupInfo.esDup, fila: destino, cita: cita };
 
   } finally {
     try { lock.releaseLock(); } catch (e) { }
@@ -341,6 +356,254 @@ function estadoFormulario(slug) {
 }
 
 /* ============================================================
+   3bis) AGENDA — reuniones uno a uno con un asesor
+   Solo actúa si el formulario pide hora. Los que no la piden
+   no pasan por aquí en ningún momento.
+
+   Los horarios se configuran en la pestaña Config, no en el código:
+     agenda               si | no         (vacío = sí, si el formulario la pide)
+     agenda_dias          1-5             (1=lunes … 7=domingo; admite "1,3,5" o "1-5")
+     agenda_horas         09:00-13:00, 15:00-18:00
+     agenda_duracion      30              (minutos que dura la reunión)
+     agenda_anticipacion  3               (horas mínimas de aviso)
+     agenda_ventana       10              (cuántos días hacia adelante se ofrecen)
+     agenda_calendario    (vacío)         (ID de otro calendario; vacío = el tuyo)
+     agenda_titulo        Reunión · {{nombre}}
+   ============================================================ */
+
+var FK_AGENDA_DEF = {
+  dias: '1-5',
+  horas: '09:00-13:00, 15:00-18:00',
+  duracion: 30,
+  anticipacion: 3,
+  ventana: 10,
+  titulo: 'Reunión · {{nombre}}'
+};
+
+var FK_DIAS = ['', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+var FK_MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
+var FK_MAX_DIAS = 6;     // días con horarios que se le muestran al lead
+var FK_MAX_SLOTS = 200;  // tope duro, solo para que la respuesta no crezca sin control
+
+/** Normaliza la configuración de agenda de un formulario. */
+function leerAgenda(cfg) {
+  cfg = cfg || {};
+  var activo = String(cfg.agenda === undefined || cfg.agenda === '' ? 'si' : cfg.agenda).trim().toLowerCase();
+  var o = {
+    activa: activo !== 'no',
+    duracion: Number(cfg.agenda_duracion || FK_AGENDA_DEF.duracion) || FK_AGENDA_DEF.duracion,
+    anticipacion: Number(cfg.agenda_anticipacion !== undefined && cfg.agenda_anticipacion !== ''
+      ? cfg.agenda_anticipacion : FK_AGENDA_DEF.anticipacion),
+    ventana: Number(cfg.agenda_ventana || FK_AGENDA_DEF.ventana) || FK_AGENDA_DEF.ventana,
+    calendario: String(cfg.agenda_calendario || '').trim(),
+    titulo: String(cfg.agenda_titulo || FK_AGENDA_DEF.titulo),
+    dias: parseDias(cfg.agenda_dias || FK_AGENDA_DEF.dias),
+    rangos: parseHoras(cfg.agenda_horas || FK_AGENDA_DEF.horas)
+  };
+  if (isNaN(o.anticipacion) || o.anticipacion < 0) o.anticipacion = FK_AGENDA_DEF.anticipacion;
+  if (o.ventana > 60) o.ventana = 60;
+  if (!o.dias.length) o.dias = parseDias(FK_AGENDA_DEF.dias);
+  if (!o.rangos.length) o.rangos = parseHoras(FK_AGENDA_DEF.horas);
+  return o;
+}
+
+/** "1-5" o "1,3,5" → [1,2,3,4,5]. 1 = lunes, 7 = domingo. */
+function parseDias(txt) {
+  var out = [];
+  String(txt || '').split(',').forEach(function (p) {
+    p = p.trim();
+    var r = p.match(/^(\d)\s*-\s*(\d)$/);
+    if (r) {
+      for (var i = Number(r[1]); i <= Number(r[2]); i++) if (i >= 1 && i <= 7) out.push(i);
+    } else if (/^\d$/.test(p)) {
+      var n = Number(p); if (n >= 1 && n <= 7) out.push(n);
+    }
+  });
+  return out;
+}
+
+/** "09:00-13:00, 15:00-18:00" → [{ini:540,fin:780},{ini:900,fin:1080}] en minutos. */
+function parseHoras(txt) {
+  var out = [];
+  // Las celdas de hora del Sheet pueden llegar como Date; en ese caso no hay rango que leer.
+  if (txt instanceof Date) return out;
+  String(txt || '').split(',').forEach(function (p) {
+    var r = String(p).trim().match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/);
+    if (!r) return;
+    var a = Number(r[1]) * 60 + Number(r[2]);
+    var b = Number(r[3]) * 60 + Number(r[4]);
+    if (b > a) out.push({ ini: a, fin: b });
+  });
+  return out;
+}
+
+function calendarioDe(ag) {
+  return ag.calendario ? CalendarApp.getCalendarById(ag.calendario) : CalendarApp.getDefaultCalendar();
+}
+
+function dosDig(n) { return (n < 10 ? '0' : '') + n; }
+
+/** 9:00 → "9:00 am". Se arma a mano para no depender del idioma del servidor. */
+function hora12(h, m) {
+  var ampm = h < 12 ? 'am' : 'pm';
+  var h12 = h % 12; if (h12 === 0) h12 = 12;
+  return h12 + ':' + dosDig(m) + ' ' + ampm;
+}
+
+/** Jueves 11 → "Jue 11 dic" */
+function etiquetaDia(d) {
+  var dow = d.getDay() === 0 ? 7 : d.getDay();
+  var nom = FK_DIAS[dow];
+  return nom.charAt(0).toUpperCase() + nom.slice(1) + ' ' + d.getDate() + ' ' + FK_MESES[d.getMonth()];
+}
+
+/** Rangos ocupados del calendario para un día. Los eventos de todo el día no bloquean. */
+function ocupadosDelDia(cal, base) {
+  var ini = new Date(base.getFullYear(), base.getMonth(), base.getDate(), 0, 0, 0);
+  var fin = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 1, 0, 0, 0);
+  var evs = cal.getEvents(ini, fin);
+  var out = [];
+  for (var i = 0; i < evs.length; i++) {
+    var ev = evs[i];
+    try { if (ev.isAllDayEvent()) continue; } catch (e) { }
+    // Un evento al que dijiste que no, no debería bloquear tu agenda.
+    try { if (ev.getMyStatus() === CalendarApp.GuestStatus.NO) continue; } catch (e) { }
+    out.push([ev.getStartTime().getTime(), ev.getEndTime().getTime()]);
+  }
+  return out;
+}
+
+function libre(ocupados, ini, fin) {
+  for (var i = 0; i < ocupados.length; i++) {
+    if (ini < ocupados[i][1] && fin > ocupados[i][0]) return false;
+  }
+  return true;
+}
+
+/** Recorre la rejilla de horarios posibles y llama cb(fecha, hora, inicio, fin). */
+function recorrerSlots(ag, cb) {
+  var hoy = new Date();
+  var desde = hoy.getTime() + ag.anticipacion * 3600000;
+  for (var d = 0; d < ag.ventana; d++) {
+    var base = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + d);
+    var dow = base.getDay() === 0 ? 7 : base.getDay();
+    if (ag.dias.indexOf(dow) < 0) continue;
+    for (var r = 0; r < ag.rangos.length; r++) {
+      var rango = ag.rangos[r];
+      for (var m = rango.ini; m + ag.duracion <= rango.fin; m += ag.duracion) {
+        var ini = new Date(base.getFullYear(), base.getMonth(), base.getDate(), Math.floor(m / 60), m % 60, 0);
+        if (ini.getTime() < desde) continue;
+        var fin = new Date(ini.getTime() + ag.duracion * 60000);
+        if (cb(base, m, ini, fin) === false) return;
+      }
+    }
+  }
+}
+
+/** Lo que el formulario pinta como botones de día y hora. */
+function horariosLibres(slug) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var cfg = leerConfigFormulario(ss, slug);
+    var ag = leerAgenda(cfg);
+    if (!ag.activa) return { ok: true, agenda: false };
+
+    var cerrado = evaluarCierre(ss, slug, cfg, cfg.pestana || slug);
+    if (cerrado) return { ok: true, agenda: true, closed: true, message: cerrado, dias: [] };
+
+    var cal = calendarioDe(ag);
+    if (!cal) return { ok: false, agenda: true, error: 'calendario_no_encontrado', dias: [] };
+
+    var porDia = {}, orden = [], total = 0, cacheOcupados = {};
+    recorrerSlots(ag, function (base, m, ini, fin) {
+      var clave = base.getFullYear() + '-' + dosDig(base.getMonth() + 1) + '-' + dosDig(base.getDate());
+      if (!cacheOcupados[clave]) cacheOcupados[clave] = ocupadosDelDia(cal, base);
+      if (!libre(cacheOcupados[clave], ini.getTime(), fin.getTime())) return;
+      if (!porDia[clave]) {
+        // El corte es por día entero: así nunca se muestra una tarde a medias.
+        if (orden.length >= FK_MAX_DIAS) return false;
+        porDia[clave] = { fecha: clave, etiqueta: etiquetaDia(base), horas: [] };
+        orden.push(clave);
+      }
+      porDia[clave].horas.push({ t: dosDig(Math.floor(m / 60)) + ':' + dosDig(m % 60), label: hora12(Math.floor(m / 60), m % 60) });
+      total++;
+      if (total >= FK_MAX_SLOTS) return false;
+    });
+
+    return {
+      ok: true, agenda: true, closed: false,
+      tz: Session.getScriptTimeZone(), duracion: ag.duracion,
+      dias: orden.map(function (k) { return porDia[k]; })
+    };
+  } catch (e) {
+    registrarError(e, 'horariosLibres');
+    return { ok: false, agenda: true, error: String(e), dias: [] };
+  }
+}
+
+/**
+ * Crea el evento en el calendario. Se llama DENTRO del candado de guardar(),
+ * así que entre la comprobación y la creación no se cuela nadie.
+ * Devuelve {ok:true,...} o {ok:false, motivo:'ocupado'|'fuera'|'pasado'}.
+ */
+function reservarCita(cfg, slug, meta, campos) {
+  var ag = leerAgenda(cfg);
+  if (!ag.activa) return null;
+
+  var p = String(meta.slot || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+  if (!p) return { ok: false, motivo: 'formato' };
+
+  var ini = new Date(Number(p[1]), Number(p[2]) - 1, Number(p[3]), Number(p[4]), Number(p[5]), 0);
+  var fin = new Date(ini.getTime() + ag.duracion * 60000);
+  if (ini.getTime() < Date.now()) return { ok: false, motivo: 'pasado' };
+
+  // El horario pedido tiene que ser uno de los que el servidor ofrece.
+  // Si no, cualquiera podría reservarte una reunión a las 3 de la mañana.
+  var valido = false;
+  recorrerSlots(ag, function (base, m, s2) {
+    if (s2.getTime() === ini.getTime()) { valido = true; return false; }
+  });
+  if (!valido) return { ok: false, motivo: 'fuera' };
+
+  var cal = calendarioDe(ag);
+  if (!cal) return { ok: false, motivo: 'sin_calendario' };
+  if (!libre(ocupadosDelDia(cal, ini), ini.getTime(), fin.getTime())) return { ok: false, motivo: 'ocupado' };
+
+  var vals = {};
+  campos.forEach(function (c) { vals[c.id] = c.value; });
+  vals.form = meta.form || slug;
+  vals.campania = meta.campania || '';
+
+  var titulo = String(ag.titulo).replace(/\{\{\s*([\w.-]+)\s*\}\}/g, function (_, k) {
+    return vals[k] !== undefined && vals[k] !== null ? vals[k] : '';
+  }).trim() || ('Reunión · ' + slug);
+
+  var detalle = campos.map(function (c) { return (c.label || c.id) + ': ' + (c.value || '—'); });
+  detalle.push('Formulario: ' + (meta.form || slug));
+  if (meta.campania) detalle.push('Campaña: ' + meta.campania);
+  if (meta.pagina) detalle.push('Origen: ' + meta.pagina);
+
+  var correo = '';
+  campos.forEach(function (c) { if (!correo && c.type === 'email' && c.value) correo = String(c.value).trim(); });
+
+  var opciones = { description: detalle.join('\n') };
+  if (correo && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo)) {
+    opciones.guests = correo;
+    opciones.sendInvites = true;
+  }
+
+  var ev = cal.createEvent(titulo, ini, fin, opciones);
+  return {
+    ok: true,
+    inicio: meta.slot,
+    etiqueta: etiquetaDia(ini) + ' · ' + hora12(ini.getHours(), ini.getMinutes()),
+    duracion: ag.duracion,
+    invitado: !!opciones.guests,
+    id: (function () { try { return ev.getId(); } catch (e) { return ''; } })()
+  };
+}
+
+/* ============================================================
    4) AVISOS (email / WhatsApp)
    ============================================================ */
 
@@ -449,6 +712,23 @@ function leerConfigFormulario(ss, slug) {
   return {};
 }
 
+/** Agrega a Config las columnas que falten, sin tocar las que ya tienen datos. */
+function agregarColumnasConfig(c) {
+  var ancho = Math.max(c.getLastColumn(), 1);
+  var actuales = c.getRange(1, 1, 1, ancho).getValues()[0]
+    .map(function (x) { return String(x).trim().toLowerCase(); });
+  var faltan = FK.COLS_CONFIG.filter(function (k) { return actuales.indexOf(k) < 0; });
+  if (!faltan.length) return 0;
+  var desde = ancho + 1;
+  if (c.getMaxColumns() < desde + faltan.length - 1) {
+    c.insertColumnsAfter(c.getMaxColumns(), desde + faltan.length - 1 - c.getMaxColumns());
+  }
+  c.getRange(1, desde, 1, faltan.length).setValues([faltan])
+    .setFontWeight('bold').setBackground('#0b5fff').setFontColor('#fff');
+  for (var i = 0; i < faltan.length; i++) c.setColumnWidth(desde + i, 150);
+  return faltan.length;
+}
+
 function registrarError(err, donde) {
   try {
     console.error('[FK Forms] ' + donde + ': ' + err);
@@ -489,14 +769,16 @@ function instalar() {
   // --- Config por formulario ---
   var c = ss.getSheetByName(FK.TAB_CONFIG) || ss.insertSheet(FK.TAB_CONFIG);
   if (c.getLastRow() < 1) {
-    var cab = ['slug', 'pestana', 'activo', 'cierra_el', 'max_respuestas', 'notificar', 'mensaje_cierre'];
-    c.getRange(1, 1, 1, cab.length).setValues([cab])
+    c.getRange(1, 1, 1, FK.COLS_CONFIG.length).setValues([FK.COLS_CONFIG])
       .setFontWeight('bold').setBackground('#0b5fff').setFontColor('#fff');
-    c.getRange(2, 1, 1, cab.length).setValues([['promo-diciembre', 'promo-diciembre', 'si', '', '', 'si', '']]);
+    c.getRange(2, 1, 1, 7).setValues([['promo-diciembre', 'promo-diciembre', 'si', '', '', 'si', '']]);
     c.setFrozenRows(1);
-    for (var i = 1; i <= cab.length; i++) c.setColumnWidth(i, 150);
+    for (var i = 1; i <= FK.COLS_CONFIG.length; i++) c.setColumnWidth(i, 150);
     c.setColumnWidth(7, 320);
   }
+  // Si ya estaba instalado, solo se agregan las columnas que falten.
+  // Nunca se borra ni se reordena nada de lo que ya escribiste.
+  agregarColumnasConfig(c);
 
   // --- Resumen ---
   // Las fórmulas buscan cada columna por su nombre (MATCH), así siguen
@@ -550,6 +832,8 @@ function instalar() {
 
   ss.setActiveSheet(a);
   var aviso = 'FK Forms instalado ✅\n\n' +
+    'Si vas a usar formularios con agenda, revisa que la zona horaria\n' +
+    'del proyecto sea Lima: Configuración del proyecto → Zona horaria.\n\n' +
     'Siguiente paso:\n' +
     '1) Implementar → Nueva implementación → Aplicación web\n' +
     '   · Ejecutar como: Yo\n' +

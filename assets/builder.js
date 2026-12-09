@@ -121,6 +121,13 @@
       ogTitle: "", ogDescription: "", ogImage: "",
       closesAt: "", maxResponses: "", closedMessage: "", dedupeBy: "",
       showLogo: true,
+      agenda: {
+        enabled: false,
+        label: "Elige el día y la hora",
+        help: "",
+        duration: 30,
+        required: true
+      },
       thankYou: {
         title: "¡Listo, recibimos tus datos!",
         message: "Un asesor de " + ((CFG.brand || {}).name || "nuestro equipo") + " te contacta en breve.",
@@ -337,6 +344,14 @@
       }
     }
     strip(out);
+    // Si la reunión está apagada, el bloque no se escribe: el formulario queda
+    // idéntico a los que no tienen agenda.
+    if (!F.agenda || !F.agenda.enabled) delete out.agenda;
+    else {
+      out.agenda = { enabled: true, label: F.agenda.label || "Elige el día y la hora", duration: Number(F.agenda.duration) || 30 };
+      if (F.agenda.help) out.agenda.help = F.agenda.help;
+      if (F.agenda.required === false) out.agenda.required = false;
+    }
     out.slug = F.slug || "formulario";
     out.title = F.title || "Formulario";
     out.fields = F.fields;
@@ -548,6 +563,19 @@
     bind("#bl-max", function () { return F.maxResponses; }, function (v) { F.maxResponses = v ? Number(v) : ""; });
     bind("#bl-closedmsg", function () { return F.closedMessage; }, function (v) { F.closedMessage = v; });
 
+    bind("#bl-aglabel", function () { return F.agenda.label; }, function (v) { F.agenda.label = v; });
+    bind("#bl-aghelp", function () { return F.agenda.help; }, function (v) { F.agenda.help = v; });
+    bind("#bl-agdur", function () { return F.agenda.duration; }, function (v) { F.agenda.duration = Number(v) || 30; });
+
+    var agOn = $("#bl-agon");
+    var agBox = $("#bl-agbox");
+    function pintarAgenda() {
+      agOn.checked = !!F.agenda.enabled;
+      agBox.style.display = F.agenda.enabled ? "" : "none";
+    }
+    agOn.addEventListener("change", function () { F.agenda.enabled = agOn.checked; pintarAgenda(); refrescar(); });
+    pintarAgenda();
+
     bind("#bl-tytitle", function () { return F.thankYou.title; }, function (v) { F.thankYou.title = v; });
     bind("#bl-tymsg", function () { return F.thankYou.message; }, function (v) { F.thankYou.message = v; });
     bind("#bl-wanum", function () { return F.thankYou.whatsapp.number; }, function (v) { F.thankYou.whatsapp.number = v; });
@@ -590,6 +618,8 @@
 
   function cargarEnFormulario(obj) {
     F = Object.assign(nuevoForm("vacio"), obj);
+    F.agenda = Object.assign(nuevoForm("vacio").agenda, obj.agenda === true ? { enabled: true } : (obj.agenda || {}));
+    if (obj.agenda) F.agenda.enabled = obj.agenda === true || obj.agenda.enabled !== false;
     F.thankYou = Object.assign(nuevoForm("vacio").thankYou, obj.thankYou || {});
     F.thankYou.whatsapp = Object.assign(nuevoForm("vacio").thankYou.whatsapp, (obj.thankYou || {}).whatsapp || {});
     $("#bl-title").value = F.title || "";
@@ -601,6 +631,11 @@
     $("#bl-ogtitle").value = F.ogTitle || "";
     $("#bl-ogdesc").value = F.ogDescription || "";
     $("#bl-ogimg").value = F.ogImage || "";
+    $("#bl-agon").checked = !!F.agenda.enabled;
+    $("#bl-agbox").style.display = F.agenda.enabled ? "" : "none";
+    $("#bl-aglabel").value = F.agenda.label || "";
+    $("#bl-aghelp").value = F.agenda.help || "";
+    $("#bl-agdur").value = F.agenda.duration || 30;
     $("#bl-tytitle").value = F.thankYou.title || "";
     $("#bl-tymsg").value = F.thankYou.message || "";
     $("#bl-wanum").value = F.thankYou.whatsapp.number || "";

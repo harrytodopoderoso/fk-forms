@@ -127,6 +127,42 @@
         </div>
 
         <div class="bl-panel" style="margin-bottom:18px">
+          <div class="bl-panel__head"><h2>Agendar una reunión</h2></div>
+          <div class="bl-panel__body">
+            <label class="bl-chk">
+              <input type="checkbox" id="bl-agon">
+              <span>Pedirle al lead que elija día y hora</span>
+            </label>
+            <p class="bl-muted" style="margin:8px 0 0">
+              El formulario muestra los horarios que tienes libres y crea el evento en tu Google Calendar.
+              Déjalo apagado si solo quieres capturar datos.
+            </p>
+
+            <div id="bl-agbox" style="display:none;margin-top:14px">
+              <div class="bl-row bl-row--2">
+                <div>
+                  <label class="bl-lab">Título de la pregunta</label>
+                  <input class="bl-in" id="bl-aglabel" placeholder="Elige el día y la hora">
+                </div>
+                <div>
+                  <label class="bl-lab">Duración (minutos)</label>
+                  <input class="bl-in" id="bl-agdur" type="number" min="10" step="5" placeholder="30">
+                </div>
+              </div>
+              <div style="margin-top:12px">
+                <label class="bl-lab">Texto de ayuda</label>
+                <input class="bl-in" id="bl-aghelp" placeholder="Son 30 minutos con un asesor.">
+              </div>
+              <p class="bl-muted" style="margin:10px 0 0">
+                Los días y las horas en que atiendes se configuran una sola vez en la pestaña
+                <code>Config</code> del Sheet (columnas <code>agenda_dias</code> y <code>agenda_horas</code>).
+                Aquí solo defines cómo se ve la pregunta.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="bl-panel" style="margin-bottom:18px">
           <div class="bl-panel__head"><h2>Pantalla de agradecimiento</h2></div>
           <div class="bl-panel__body">
             <div style="margin-bottom:12px">

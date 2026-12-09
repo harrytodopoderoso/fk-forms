@@ -252,16 +252,36 @@
     return false;
   }
 
-  /* ---------- estado del formulario (JSONP: Apps Script no manda cabeceras CORS en GET) ---------- */
-  function status(url, slug, cb) {
+  /* ---------- consultas al backend (JSONP: Apps Script no manda cabeceras CORS en GET) ---------- */
+  function jsonp(url, params, cb, ms) {
     if (!url) return cb(null);
-    var fn = "fkcb" + Date.now().toString(36);
-    var s = el("script", { src: url + (url.indexOf("?") < 0 ? "?" : "&") + "action=status&slug=" + encodeURIComponent(slug) + "&callback=" + fn });
-    var t = setTimeout(function () { clean(); cb(null); }, 6000);
+    var fn = "fkcb" + Date.now().toString(36) + Math.floor(Math.random() * 1e4);
+    var q = [];
+    for (var k in params) q.push(encodeURIComponent(k) + "=" + encodeURIComponent(params[k]));
+    q.push("callback=" + fn);
+    var s = el("script", { src: url + (url.indexOf("?") < 0 ? "?" : "&") + q.join("&") });
+    var t = setTimeout(function () { clean(); cb(null); }, ms || 6000);
     function clean() { clearTimeout(t); try { delete global[fn]; } catch (e) { global[fn] = undefined; } if (s.parentNode) s.parentNode.removeChild(s); }
     global[fn] = function (d) { clean(); cb(d); };
     s.onerror = function () { clean(); cb(null); };
     document.head.appendChild(s);
+  }
+  function status(url, slug, cb) { jsonp(url, { action: "status", slug: slug }, cb); }
+  function slotsLibres(url, slug, cb) { jsonp(url, { action: "slots", slug: slug }, cb, 12000); }
+
+  /* ---------- link "Agregar a mi calendario" ---------- */
+  function googleCalUrl(iso, minutos, titulo, detalle, tz) {
+    var m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+    if (!m) return "";
+    var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    var ini = m[1] + m[2] + m[3] + "T" + m[4] + m[5] + "00";
+    var tot = Number(m[4]) * 60 + Number(m[5]) + (minutos || 30);
+    var fin = m[1] + m[2] + m[3] + "T" + pad(Math.floor(tot / 60) % 24) + pad(tot % 60) + "00";
+    return "https://calendar.google.com/calendar/render?action=TEMPLATE" +
+      "&text=" + encodeURIComponent(titulo || "Reunión") +
+      "&dates=" + ini + "/" + fin +
+      (tz ? "&ctz=" + encodeURIComponent(tz) : "") +
+      (detalle ? "&details=" + encodeURIComponent(detalle) : "");
   }
 
   /* ============================================================
@@ -276,6 +296,16 @@
     var t0 = Date.now();
     var sent = false, partialSent = false;
     var fields = (cfgForm.fields || []).filter(function (f) { return f && f.id; });
+
+    // La agenda es opcional: si el formulario no la declara, nada de esto corre.
+    var ag = cfgForm.agenda;
+    if (ag === true) ag = {};
+    if (ag && ag.enabled === false) ag = null;
+    var agenda = ag || null;
+    var cita = null;          // { iso, texto, dia, hora }
+    var agWrap = null;        // nodo del selector
+    var agDuracion = (agenda && agenda.duration) || 30;
+    var agTz = "";
 
     var root = el("div", { class: "fk-card" });
     mount.innerHTML = "";
@@ -294,16 +324,20 @@
         pagina: location.href,
         dispositivo: device(), ua: navigator.userAgent, idioma: navigator.language || "",
         dedupe: cfgForm.dedupeBy || "",
+        slot: cita ? cita.iso : "",
         segundos: Math.round((Date.now() - t0) / 1000)
       };
       for (var k in (extra || {})) m[k] = extra[k];
       return m;
     }
     function collect() {
-      return fields.map(function (f) {
+      var out = fields.map(function (f) {
         var w = $('[data-fid="' + f.id + '"]', root);
         return { id: f.id, label: f.label || f.id, type: f.type, value: w && w._get ? w._get() : "" };
       });
+      // Así la cita gana su propia columna en el Sheet sin tocar el resto del esquema.
+      if (agenda) out.push({ id: "cita", label: agenda.sheetLabel || "Cita", type: "text", value: cita ? cita.texto : "" });
+      return out;
     }
     function values() {
       var o = {}; collect().forEach(function (c) { o[c.id] = c.value; }); return o;
@@ -334,7 +368,7 @@
       });
     }
 
-    function screenThanks(vals, warn) {
+    function screenThanks(vals, warn, sinCita) {
       var ty = cfgForm.thankYou || {};
       if (ty.redirectUrl) { location.href = ty.redirectUrl; return; }
       root.innerHTML = "";
@@ -343,6 +377,26 @@
         el("h2", { text: ty.title || "¡Listo, recibimos tus datos!" }),
         el("p", { text: ty.message || "Un asesor de " + (brand.name || "nuestro equipo") + " te contacta en breve." })
       ];
+
+      if (cita && !sinCita) {
+        kids.push(el("div", { class: "fk-cita" }, [
+          el("span", { class: "fk-cita__ico", html: ICO.clock }),
+          el("span", { class: "fk-cita__txt" }, [
+            el("strong", { text: cita.texto }),
+            el("span", { text: "Reunión de " + agDuracion + " minutos" })
+          ])
+        ]));
+        var gc = googleCalUrl(
+          cita.iso, agDuracion,
+          (agenda && agenda.eventTitle) || ((cfgForm.title || "Reunión") + (vals.nombre ? " · " + vals.nombre : "")),
+          (brand.name || "") + (cfgForm.title ? " — " + cfgForm.title : ""), agTz
+        );
+        if (gc) kids.push(el("a", {
+          class: "fk-btn fk-btn--ghost", href: gc, target: "_blank", rel: "noopener",
+          text: "Agregar a mi calendario"
+        }));
+      }
+
       var wa = waButton(vals);
       if (wa) kids.push(wa);
       if (warn) kids.push(el("div", { class: "fk-note", text: warn }));
@@ -388,6 +442,102 @@
       w.addEventListener("blur", function () { maybePartial(); }, true);
     });
 
+    /* ---------- agenda: elegir día y hora ---------- */
+    function pintarAgenda(data) {
+      if (!agWrap) return;
+      var cuerpo = $(".fk-agenda__body", agWrap);
+      cuerpo.innerHTML = "";
+      cita = null;
+
+      // Sin horarios no se bloquea el formulario: el lead envía igual y el equipo coordina.
+      if (!data || data.ok === false || !data.agenda || !data.dias || !data.dias.length) {
+        agWrap.classList.add("is-empty");
+        cuerpo.appendChild(el("div", {
+          class: "fk-note", text: agenda.emptyMessage ||
+            "Ahora mismo no hay horarios publicados. Envía tus datos igual y te escribimos para coordinar la hora."
+        }));
+        return;
+      }
+
+      agWrap.classList.remove("is-empty");
+      agDuracion = data.duracion || agDuracion;
+      agTz = data.tz || "";
+
+      var filaDias = el("div", { class: "fk-agenda__days" });
+      var filaHoras = el("div", { class: "fk-agenda__times" });
+      var elegido = el("div", { class: "fk-agenda__pick" });
+      var chips = [];
+
+      function mostrarDia(i) {
+        chips.forEach(function (c, j) { c.classList.toggle("is-on", j === i); });
+        filaHoras.innerHTML = "";
+        data.dias[i].horas.forEach(function (h) {
+          var b = el("button", { type: "button", class: "fk-slot", text: h.label });
+          b.addEventListener("click", function () {
+            Array.prototype.forEach.call(filaHoras.children, function (x) { x.classList.remove("is-on"); });
+            b.classList.add("is-on");
+            cita = {
+              iso: data.dias[i].fecha + "T" + h.t,
+              texto: data.dias[i].etiqueta + " · " + h.label,
+              dia: data.dias[i].etiqueta, hora: h.label
+            };
+            agWrap.classList.remove("is-error");
+            elegido.textContent = "Tu reunión: " + cita.texto;
+          });
+          filaHoras.appendChild(b);
+        });
+      }
+
+      data.dias.forEach(function (d, i) {
+        var c = el("button", { type: "button", class: "fk-chip", text: d.etiqueta });
+        c.addEventListener("click", function () { mostrarDia(i); });
+        chips.push(c); filaDias.appendChild(c);
+      });
+
+      cuerpo.appendChild(filaDias);
+      cuerpo.appendChild(filaHoras);
+      cuerpo.appendChild(elegido);
+      mostrarDia(0);
+    }
+
+    /** Horarios de mentira para la vista previa del builder. */
+    function agendaDemo() {
+      var dias = [], d = new Date();
+      for (var i = 1; dias.length < 4 && i < 12; i++) {
+        var x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i);
+        var dow = x.getDay();
+        if (dow === 0 || dow === 6) continue;
+        var nom = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"][dow];
+        var mes = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"][x.getMonth()];
+        var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+        dias.push({
+          fecha: x.getFullYear() + "-" + pad(x.getMonth() + 1) + "-" + pad(x.getDate()),
+          etiqueta: nom + " " + x.getDate() + " " + mes,
+          horas: [{ t: "09:00", label: "9:00 am" }, { t: "09:30", label: "9:30 am" },
+                  { t: "10:00", label: "10:00 am" }, { t: "16:00", label: "4:00 pm" }]
+        });
+      }
+      return { ok: true, agenda: true, duracion: agDuracion, dias: dias };
+    }
+
+    if (agenda) {
+      agWrap = el("div", { class: "fk-field fk-agenda", "data-agenda": "1" });
+      agWrap.appendChild(el("label", {
+        class: "fk-label",
+        html: (agenda.label || "Elige el día y la hora") + (agenda.required === false ? "" : '<span class="fk-req">*</span>')
+      }));
+      agWrap.appendChild(el("span", { class: "fk-help", text: agenda.help || "Son " + agDuracion + " minutos con un asesor." }));
+      agWrap.appendChild(el("div", { class: "fk-agenda__body" }, [
+        el("div", { class: "fk-note", text: "Buscando horarios disponibles…" })
+      ]));
+      agWrap.appendChild(el("div", { class: "fk-error", text: "Elige un horario." }));
+      form.appendChild(agWrap);
+
+      if (cfgForm.preview) pintarAgenda(agendaDemo());
+      else if (url) slotsLibres(url, cfgForm.slug || "", pintarAgenda);
+      else pintarAgenda(null);
+    }
+
     // honeypot
     var hp = el("div", { class: "fk-hp" }, [el("input", { type: "text", name: "fk_extra", tabindex: "-1", autocomplete: "off" })]);
     form.appendChild(hp);
@@ -425,6 +575,10 @@
         var w = $('[data-fid="' + f.id + '"]', root);
         if (!validate(w, f)) { okAll = false; if (!first) first = w; }
       });
+      if (agenda && agenda.required !== false && !cita && agWrap && !agWrap.classList.contains("is-empty")) {
+        agWrap.classList.add("is-error");
+        okAll = false; if (!first) first = agWrap;
+      }
       if (!okAll) {
         if (first) { first.scrollIntoView({ behavior: "smooth", block: "center" }); if (first._focus) first._focus(); }
         return;
@@ -453,6 +607,12 @@
           if (res && res.ok === false) {
             if (res.closed) { screenClosed(res.message); return; }
             screenThanks(vals, "Recibimos tus datos, pero hubo un aviso al guardarlos. Si no te contactamos hoy, escríbenos por WhatsApp.");
+            return;
+          }
+          if (res && res.cita && res.cita.ok === false) {
+            screenThanks(vals, res.cita.motivo === "ocupado"
+              ? "Alguien tomó ese horario segundos antes que tú. Guardamos tus datos y te escribimos para darte otra hora."
+              : "Guardamos tus datos, pero no pudimos cerrar la hora en el calendario. Te escribimos para confirmarla.", true);
             return;
           }
           screenThanks(vals);

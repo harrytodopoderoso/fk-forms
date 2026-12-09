@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agenda tu reunión — FK Club Iquitos</title>
+<meta name="description" content="Elige el día y la hora para conversar con un asesor de FK Club Iquitos.">
+<meta name="robots" content="noindex">
+
+<!-- Vista previa al pegar el link en WhatsApp -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Agenda tu reunión — FK Club Iquitos">
+<meta property="og:description" content="Elige el día y la hora. Son 30 minutos con un asesor.">
+<meta property="og:image" content="https://harrytodopoderoso.github.io/fk-forms/assets/og-default.png">
+<meta property="og:url" content="https://harrytodopoderoso.github.io/fk-forms/forms/reunion-asesor/">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="stylesheet" href="../../assets/fkforms.css">
+</head>
+<body>
+<main class="fk-wrap"><div id="fk-root"></div></main>
+
+<script type="application/json" id="fk-form">
+{
+  "slug": "reunion-asesor",
+  "title": "Agenda tu reunión",
+  "subtitle": "Elige el día y la hora que mejor te quede y conversamos con calma.",
+  "submitLabel": "Agendar mi reunión",
+  "dedupeBy": "telefono",
+  "agenda": {
+    "label": "Elige el día y la hora",
+    "help": "Son 30 minutos con un asesor de FK Club Iquitos.",
+    "required": true,
+    "duration": 30
+  },
+  "fields": [
+    {
+      "id": "nombre",
+      "type": "text",
+      "label": "Nombre y apellido",
+      "required": true,
+      "placeholder": "Ej. María Gonzales"
+    },
+    {
+      "id": "telefono",
+      "type": "phone",
+      "label": "WhatsApp",
+      "required": true,
+      "countryCode": "+51",
+      "help": "Por ahí te confirmamos la reunión."
+    },
+    {
+      "id": "tema",
+      "type": "select",
+      "label": "¿De qué quieres conversar?",
+      "required": true,
+      "options": ["Membresías", "Reservar para un evento", "Alianzas o proveedores", "Otro tema"]
+    }
+  ],
+  "thankYou": {
+    "title": "¡Tu reunión quedó agendada!",
+    "message": "Te confirmamos por WhatsApp. Si necesitas moverla, escríbenos y la cambiamos.",
+    "whatsapp": {
+      "enabled": true,
+      "buttonLabel": "Conversemos ahora",
+      "message": "Hola, soy {{nombre}} y agendé una reunión ({{cita}}) para hablar de: {{tema}}."
+    }
+  }
+}
+</script>
+
+<script src="../../config.js"></script>
+<script src="../../assets/fkforms.js"></script>
+</body>
+</html>

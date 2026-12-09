@@ -232,3 +232,54 @@ body{
 .ix-item__t strong{display:block;font-size:15.5px}
 .ix-item__t span{display:block;color:var(--fk-ink-soft);font-size:13.5px;margin-top:2px}
 .ix-item__go{color:var(--fk-primary);font-weight:700;font-size:14px;flex:0 0 auto}
+
+/* ============================================================
+   AGENDA — elegir día y hora (solo en formularios con reunión)
+   ============================================================ */
+.fk-agenda__days{
+  display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;
+  scrollbar-width:thin;-webkit-overflow-scrolling:touch;
+}
+.fk-agenda__days::-webkit-scrollbar{height:4px}
+.fk-agenda__days::-webkit-scrollbar-thumb{background:var(--fk-line);border-radius:4px}
+
+.fk-chip{
+  flex:0 0 auto;padding:9px 14px;border-radius:999px;cursor:pointer;
+  border:1.5px solid var(--fk-line);background:#fff;color:var(--fk-ink);
+  font:600 14px/1 inherit;font-family:inherit;white-space:nowrap;
+  transition:border-color .15s, background .15s, color .15s;
+}
+.fk-chip:hover{border-color:var(--fk-primary)}
+.fk-chip.is-on{background:var(--fk-primary);border-color:var(--fk-primary);color:#fff}
+
+.fk-agenda__times{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:4px;
+}
+.fk-slot{
+  padding:11px 6px;border-radius:10px;cursor:pointer;
+  border:1.5px solid var(--fk-line);background:#fff;color:var(--fk-ink);
+  font:600 14.5px/1 inherit;font-family:inherit;
+  transition:border-color .15s, background .15s, color .15s;
+}
+.fk-slot:hover{border-color:var(--fk-primary)}
+.fk-slot.is-on{background:var(--fk-primary);border-color:var(--fk-primary);color:#fff}
+
+.fk-agenda__pick{margin-top:10px;font-size:13.5px;font-weight:600;color:var(--fk-primary)}
+.fk-agenda__pick:empty{display:none}
+.fk-agenda.is-error .fk-agenda__times{outline:2px solid var(--fk-err);outline-offset:4px;border-radius:12px}
+
+/* la cita confirmada, en la pantalla de gracias */
+.fk-cita{
+  display:flex;align-items:center;gap:12px;margin:18px 0 4px;padding:14px 16px;
+  border-radius:12px;background:#f2f5ff;border:1px solid #d8e0f7;text-align:left;
+}
+.fk-cita__ico{display:flex;width:22px;height:22px;flex:0 0 22px;color:var(--fk-primary)}
+.fk-cita__ico svg{width:22px;height:22px}
+.fk-cita__txt{display:flex;flex-direction:column;gap:2px}
+.fk-cita__txt strong{font-size:15.5px;color:var(--fk-ink)}
+.fk-cita__txt span{font-size:13px;color:var(--fk-ink-soft)}
+
+.fk-btn--ghost{
+  background:#fff;color:var(--fk-primary);border:1.5px solid var(--fk-primary);
+}
+.fk-btn--ghost:hover{background:#f2f5ff}

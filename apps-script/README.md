@@ -98,6 +98,57 @@ Una fila por formulario:
 
 ---
 
+## Formularios con agenda (reunión con un asesor)
+
+Solo aplica a los formularios que piden día y hora. Los demás ni se enteran.
+
+### Lo que hay que hacer una sola vez
+
+1. **Zona horaria.** En el editor de Apps Script: Configuración del proyecto →
+   Zona horaria → *(GMT-05:00) Lima*. Si está en otra, las horas salen corridas.
+2. **Volver a autorizar.** La primera vez que ejecutes `instalar` con este código,
+   Google va a pedirte permiso para el calendario además del Sheet. Es tu propia
+   cuenta; acepta.
+3. **Publicar la versión nueva.** Implementar → Gestionar implementaciones →
+   editar (el lápiz) → Versión: *Nueva* → Implementar. La URL **no cambia**, así
+   que no hay que tocar `config.js`.
+
+### Columnas de `Config`
+
+`instalar` las agrega solo, sin borrar nada de lo que ya tengas. Todas son
+opcionales: vacías, se usan los valores por defecto.
+
+| columna | por defecto | qué hace |
+|---|---|---|
+| `agenda` | `si` | `no` apaga la agenda de ese formulario |
+| `agenda_dias` | `1-5` | días que atiendes. 1 = lunes, 7 = domingo. Admite `1,3,5` |
+| `agenda_horas` | `09:00-13:00, 15:00-18:00` | franjas en que atiendes |
+| `agenda_duracion` | `30` | minutos que dura cada reunión |
+| `agenda_anticipacion` | `3` | horas mínimas de aviso: nadie reserva para dentro de 10 minutos |
+| `agenda_ventana` | `10` | hasta cuántos días adelante se puede reservar |
+| `agenda_calendario` | *(vacío)* | ID de otro calendario. Vacío = el tuyo |
+| `agenda_titulo` | `Reunión · {{nombre}}` | título del evento. Admite `{{campo}}` |
+
+> La celda `agenda_horas` tiene que quedar como **texto**. Si Google la convierte
+> a hora al escribirla, selecciona la columna y ponle Formato → Número → Texto sin formato.
+
+### Cómo se comporta
+
+- Los horarios que ve el lead salen de tu calendario real: lo que ya tienes
+  ocupado no se ofrece. Los eventos de todo el día no bloquean nada, y los que
+  rechazaste tampoco.
+- La reserva se hace dentro del mismo candado que guarda la fila, así que dos
+  leads no pueden quedarse con la misma hora.
+- Si alguien gana el horario por segundos, **el lead no se pierde**: la fila se
+  guarda igual con `Estado = Revisar cita` para que alguien lo llame.
+- El servidor solo acepta horarios de la rejilla que él mismo ofrece. Un horario
+  inventado a mano se rechaza.
+- Si el lead da su correo, le llega la invitación de Google. Si no, el evento se
+  crea igual con su nombre y su WhatsApp, y él se lleva el botón
+  *Agregar a mi calendario*.
+
+---
+
 ## Si algo falla
 
 | Síntoma | Causa casi siempre |

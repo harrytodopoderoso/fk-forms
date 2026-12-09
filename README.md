@@ -86,6 +86,27 @@ Para **editar** uno publicado: abre su `index.html` en GitHub, copia todo, péga
 
 ---
 
+## Formularios con agenda
+
+Un formulario puede pedirle al lead que elija día y hora. El formulario muestra
+los horarios que tienes libres en tu Google Calendar, y al enviar crea el evento
+y guarda la fila en el Sheet, todo de una vez.
+
+Se enciende por formulario, desde el builder (pestaña *2. Cierre y gracias* →
+**Agendar una reunión**) o agregando el bloque `"agenda"` al JSON. **Los
+formularios que no lo tienen no cambian en nada**: ni consultan horarios, ni
+tocan el calendario, ni ganan columnas nuevas en el Sheet.
+
+Los días y las horas en que atiendes se configuran una sola vez en la pestaña
+`Config` del Sheet, no en el código. Está todo en
+[`apps-script/README.md`](apps-script/README.md#formularios-con-agenda-reunión-con-un-asesor).
+
+Un detalle que importa: si no hay horarios libres, o el servidor no responde, el
+formulario **no se bloquea**. Le avisa al lead que lo contactarán para coordinar
+y lo deja enviar igual. Un lead que no puede enviar es un lead perdido.
+
+---
+
 ## Medir campañas
 
 El parámetro `?c=` es lo que convierte esto en una herramienta de marketing:
@@ -195,6 +216,15 @@ Cada formulario es **un solo archivo HTML**: lleva sus metadatos de WhatsApp arr
   "maxResponses": 100,                // opcional: cupo (lo valida el Sheet)
   "closedMessage": "Ya cerramos…",
   "showLogo": true,
+
+  // opcional: pedir día y hora y crear el evento en Google Calendar.
+  // Si no está, el formulario se comporta exactamente como siempre.
+  "agenda": {
+    "label": "Elige el día y la hora",
+    "help": "Son 30 minutos con un asesor.",
+    "duration": 30,
+    "required": true
+  },
 
   "fields": [
     { "id": "nombre",   "type": "text",     "label": "Nombre", "required": true, "placeholder": "…", "help": "…" },
