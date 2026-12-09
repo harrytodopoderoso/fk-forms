@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FK Forms</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="assets/fkforms.css">
+</head>
+<body>
+<main class="fk-wrap">
+
+  <header style="text-align:center;margin:10px 0 24px">
+    <img src="assets/logo.svg" alt="FK Forms" style="height:36px">
+    <p class="bl-muted" style="margin:12px 0 0">Formularios rápidos para compartir por WhatsApp.<br>Las respuestas caen en tu Google Sheet.</p>
+  </header>
+
+  <a class="fk-btn" href="builder.html" style="margin-bottom:26px">+ Crear un formulario nuevo</a>
+
+  <h2 style="font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:#5b6475;margin:0 0 12px">Formularios publicados</h2>
+  <ul class="ix-list" id="lista"></ul>
+
+  <div id="aviso" style="margin-top:22px"></div>
+
+  <p class="fk-foot" style="margin-top:28px">
+    Para agregar un formulario a esta lista, edita el bloque <code>FORMULARIOS</code> al final de <code>index.html</code>.
+  </p>
+</main>
+
+<script src="config.js"></script>
+<script>
+/* ============================================================
+   LISTA DE FORMULARIOS
+   Agrega una línea por cada formulario que publiques.
+   El "slug" es el nombre de la carpeta dentro de forms/
+   ============================================================ */
+var FORMULARIOS = [
+  { slug: "promo-diciembre",   titulo: "Promo Diciembre",   nota: "Captura de lead · 3 campos" },
+  { slug: "cotizacion-rapida", titulo: "Cotización rápida", nota: "Cotización · 5 campos" }
+];
+
+(function () {
+  var ul = document.getElementById("lista");
+  var b = (window.FK_CONFIG || {}).brand || {};
+  if (b.primary) document.documentElement.style.setProperty("--fk-primary", b.primary);
+
+  if (!FORMULARIOS.length) {
+    ul.innerHTML = '<li class="bl-muted">Todavía no hay formularios. Crea el primero.</li>';
+  }
+  FORMULARIOS.forEach(function (f) {
+    var li = document.createElement("li");
+    li.innerHTML = '<a class="ix-item" href="forms/' + f.slug + '/">' +
+      '<span class="ix-item__t"><strong>' + f.titulo + '</strong><span>' + (f.nota || "") + '</span></span>' +
+      '<span class="ix-item__go">Abrir →</span></a>';
+    ul.appendChild(li);
+  });
+
+  if (!(window.FK_CONFIG || {}).appsScriptUrl) {
+    document.getElementById("aviso").innerHTML =
+      '<div class="bl-warn">Falta conectar el Google Sheet. Sigue <code>apps-script/README.md</code> y pega la URL en <code>config.js</code>. ' +
+      'Mientras esté vacía, los formularios funcionan pero <strong>no guardan respuestas</strong>.</div>';
+  }
+})();
+</script>
+</body>
+</html>

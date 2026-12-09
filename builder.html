@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crear formulario — FK Forms</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="assets/fkforms.css">
+</head>
+<body>
+<main class="fk-wrap fk-wrap--wide">
+
+  <header style="margin:6px 0 20px">
+    <h1 style="margin:0 0 4px;font-size:25px;letter-spacing:-.015em">Crear un formulario</h1>
+    <p class="bl-muted" style="margin:0">Arma el formulario, mira cómo se ve, publícalo y copia el link para tus grupos de WhatsApp.</p>
+  </header>
+
+  <div class="bl-grid">
+
+    <!-- ================= COLUMNA IZQUIERDA ================= -->
+    <div>
+      <div class="bl-tabs">
+        <button class="bl-tab" data-tab="form" type="button">1. Formulario</button>
+        <button class="bl-tab" data-tab="cierre" type="button">2. Cierre y gracias</button>
+        <button class="bl-tab" data-tab="share" type="button">3. Compartir</button>
+        <button class="bl-tab" data-tab="pub" type="button">4. Publicar</button>
+      </div>
+
+      <!-- ---------- PANE 1: FORMULARIO ---------- -->
+      <div data-pane="form">
+
+        <div class="bl-panel" style="margin-bottom:18px">
+          <div class="bl-panel__head">
+            <h2>Empezar desde una plantilla</h2>
+            <button class="fk-btn fk-btn--ghost fk-btn--sm" id="bl-reset" type="button">Nuevo</button>
+          </div>
+          <div class="bl-panel__body">
+            <div class="bl-row bl-row--2">
+              <div>
+                <label class="bl-lab">Plantilla</label>
+                <select class="bl-sel" id="bl-tpl"></select>
+              </div>
+              <div style="display:flex;align-items:flex-end">
+                <button class="fk-btn fk-btn--sm" id="bl-tpl-go" type="button">Usar plantilla</button>
+              </div>
+            </div>
+            <hr class="bl-hr">
+            <label class="bl-lab">O edita uno existente</label>
+            <textarea class="bl-ta" id="bl-import" placeholder="Pega aquí el contenido del index.html de un formulario ya publicado (o su JSON) para modificarlo."></textarea>
+            <button class="fk-btn fk-btn--ghost fk-btn--sm" id="bl-import-go" type="button" style="margin-top:9px">Cargar para editar</button>
+          </div>
+        </div>
+
+        <div class="bl-panel" style="margin-bottom:18px">
+          <div class="bl-panel__head"><h2>Encabezado</h2></div>
+          <div class="bl-panel__body">
+            <div style="margin-bottom:12px">
+              <label class="bl-lab">Título</label>
+              <input class="bl-in" id="bl-title" placeholder="Promo Diciembre — lista de precios">
+            </div>
+            <div style="margin-bottom:12px">
+              <label class="bl-lab">Subtítulo</label>
+              <input class="bl-in" id="bl-subtitle" placeholder="Déjanos tus datos y te la enviamos hoy mismo.">
+            </div>
+            <div class="bl-row bl-row--2">
+              <div>
+                <label class="bl-lab">Texto del botón</label>
+                <input class="bl-in" id="bl-submit" placeholder="Quiero la lista de precios">
+              </div>
+              <div>
+                <label class="bl-lab">Dirección del link (slug)</label>
+                <input class="bl-in" id="bl-slug" placeholder="promo-diciembre">
+              </div>
+            </div>
+            <p class="bl-muted" style="margin:10px 0 0">Link final: <code id="bl-url"></code></p>
+          </div>
+        </div>
+
+        <div class="bl-panel">
+          <div class="bl-panel__head"><h2>Campos</h2></div>
+          <div class="bl-panel__body">
+            <div class="bl-flds" id="bl-fields"></div>
+            <label class="bl-lab">Agregar campo</label>
+            <div class="bl-add">
+              <button type="button" data-add="text">+ Texto corto</button>
+              <button type="button" data-add="phone">+ WhatsApp</button>
+              <button type="button" data-add="email">+ Email</button>
+              <button type="button" data-add="select">+ Lista</button>
+              <button type="button" data-add="radio">+ Opción única</button>
+              <button type="button" data-add="checkbox">+ Opción múltiple</button>
+              <button type="button" data-add="number">+ Número</button>
+              <button type="button" data-add="date">+ Fecha</button>
+              <button type="button" data-add="textarea">+ Texto largo</button>
+              <button type="button" data-add="consent">+ Consentimiento</button>
+            </div>
+            <div id="bl-advice" style="margin-top:4px"></div>
+            <hr class="bl-hr">
+            <label class="bl-lab">Detectar repetidos por</label>
+            <select class="bl-sel" id="bl-dedupe"></select>
+            <p class="bl-muted" style="margin:8px 0 0">Si el mismo lead responde dos veces, la segunda fila se marca en naranja en el Sheet en vez de contarse como lead nuevo.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- PANE 2: CIERRE Y GRACIAS ---------- -->
+      <div data-pane="cierre" style="display:none">
+
+        <div class="bl-panel" style="margin-bottom:18px">
+          <div class="bl-panel__head"><h2>Cierre automático</h2></div>
+          <div class="bl-panel__body">
+            <div class="bl-row bl-row--2">
+              <div>
+                <label class="bl-lab">Cierra el (fecha y hora)</label>
+                <input class="bl-in" id="bl-closes" type="datetime-local">
+              </div>
+              <div>
+                <label class="bl-lab">Cupo máximo de respuestas</label>
+                <input class="bl-in" id="bl-max" type="number" min="1" placeholder="Sin límite">
+              </div>
+            </div>
+            <div style="margin-top:12px">
+              <label class="bl-lab">Mensaje cuando ya está cerrado</label>
+              <input class="bl-in" id="bl-closedmsg" placeholder="Gracias por tu interés. Escríbenos por WhatsApp y te atendemos igual.">
+            </div>
+            <p class="bl-muted" style="margin:10px 0 0">La fecha se controla sola. El cupo lo valida el Sheet, así que también puedes cerrarlo a mano desde la pestaña <code>Config</code>.</p>
+          </div>
+        </div>
+
+        <div class="bl-panel" style="margin-bottom:18px">
+          <div class="bl-panel__head"><h2>Pantalla de agradecimiento</h2></div>
+          <div class="bl-panel__body">
+            <div style="margin-bottom:12px">
+              <label class="bl-lab">Título</label>
+              <input class="bl-in" id="bl-tytitle">
+            </div>
+            <div style="margin-bottom:16px">
+              <label class="bl-lab">Mensaje</label>
+              <input class="bl-in" id="bl-tymsg">
+            </div>
+            <hr class="bl-hr">
+            <label class="bl-chk" style="margin-bottom:14px">
+              <input type="checkbox" id="bl-waon">
+              <span>Mostrar botón “Conversemos” hacia WhatsApp</span>
+            </label>
+            <div class="bl-row bl-row--2">
+              <div>
+                <label class="bl-lab">Tu número (con código de país, sin +)</label>
+                <input class="bl-in" id="bl-wanum" placeholder="51999888777">
+              </div>
+              <div>
+                <label class="bl-lab">Texto del botón</label>
+                <input class="bl-in" id="bl-walabel" placeholder="Conversemos ahora">
+              </div>
+            </div>
+            <div style="margin-top:12px">
+              <label class="bl-lab">Mensaje que el lead te envía</label>
+              <input class="bl-in" id="bl-wamsg">
+              <p class="bl-muted" style="margin:8px 0 0">Puedes usar <code>{{nombre}}</code>, <code>{{form}}</code>, <code>{{campania}}</code> o el id de cualquier campo. Así el lead te llega ya identificado.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="bl-panel">
+          <div class="bl-panel__head"><h2>Vista previa en WhatsApp</h2></div>
+          <div class="bl-panel__body">
+            <p class="bl-muted" style="margin:0 0 14px">Esto es lo que se ve cuando pegas el link en un grupo. Si queda vacío o feo, baja mucho la cantidad de gente que entra.</p>
+            <div style="margin-bottom:12px">
+              <label class="bl-lab">Título de la tarjeta</label>
+              <input class="bl-in" id="bl-ogtitle" placeholder="Si lo dejas vacío usa el título del formulario">
+            </div>
+            <div style="margin-bottom:12px">
+              <label class="bl-lab">Descripción de la tarjeta</label>
+              <input class="bl-in" id="bl-ogdesc" placeholder="Responde en 30 segundos y recibe la lista de precios.">
+            </div>
+            <div>
+              <label class="bl-lab">Imagen de la tarjeta (URL)</label>
+              <input class="bl-in" id="bl-ogimg" placeholder="Vacío = assets/og-default.png">
+              <p class="bl-muted" style="margin:8px 0 0">Tamaño ideal 1200×630 px. Súbela a <code>assets/</code> del repo y pon aquí la URL completa.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- PANE 3: COMPARTIR ---------- -->
+      <div data-pane="share" style="display:none">
+        <div class="bl-panel">
+          <div class="bl-panel__head"><h2>Un link por grupo (para medir cuál convierte)</h2></div>
+          <div class="bl-panel__body">
+            <div style="margin-bottom:12px">
+              <label class="bl-lab">Grupos de WhatsApp (uno por línea)</label>
+              <textarea class="bl-ta" id="bl-groups" placeholder="Distribuidores Lima Norte&#10;Mayoristas Arequipa&#10;Clientes frecuentes"></textarea>
+            </div>
+            <div style="margin-bottom:18px">
+              <label class="bl-lab">Mensaje para pegar en el grupo</label>
+              <textarea class="bl-ta" id="bl-msg">🔥 Promo de diciembre solo esta semana.
+
+Déjanos tus datos acá y te enviamos la lista de precios al instante 👇
+{{link}}</textarea>
+              <p class="bl-muted" style="margin:8px 0 0"><code>{{link}}</code> se reemplaza por el link de ese grupo y <code>{{grupo}}</code> por su nombre.</p>
+            </div>
+            <hr class="bl-hr">
+            <div id="bl-share"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- PANE 4: PUBLICAR ---------- -->
+      <div data-pane="pub" style="display:none">
+        <div class="bl-panel">
+          <div class="bl-panel__head"><h2>Publicar el formulario</h2></div>
+          <div class="bl-panel__body" id="bl-publish"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= COLUMNA DERECHA: PREVIEW ================= -->
+    <div class="bl-sticky">
+      <div class="bl-panel">
+        <div class="bl-panel__head"><h2>Así lo ve el lead</h2></div>
+        <div class="bl-panel__body" style="padding:12px">
+          <div class="bl-prev" id="bl-preview"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script src="assets/fkforms.js"></script>
+<script src="assets/builder.js"></script>
+</body>
+</html>

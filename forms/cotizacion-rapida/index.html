@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pide tu cotización</title>
+<meta name="description" content="Responde 4 datos y te enviamos el precio por WhatsApp.">
+<meta name="robots" content="noindex">
+
+<!-- Vista previa al pegar el link en WhatsApp.
+     OJO: og:image debe ser una URL COMPLETA (https://...) para que WhatsApp la muestre.
+     Cámbiala cuando publiques. El builder ya la genera completa. -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pide tu cotización en 30 segundos">
+<meta property="og:description" content="Responde 4 datos y te enviamos el precio por WhatsApp.">
+<meta property="og:image" content="../../assets/og-default.png">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="stylesheet" href="../../assets/fkforms.css">
+</head>
+<body>
+<main class="fk-wrap"><div id="fk-root"></div></main>
+
+<script type="application/json" id="fk-form">
+{
+  "slug": "cotizacion-rapida",
+  "title": "Pide tu cotización",
+  "subtitle": "Responde 4 datos y te enviamos el precio.",
+  "submitLabel": "Pedir cotización",
+  "dedupeBy": "telefono",
+  "fields": [
+    { "id": "nombre", "type": "text", "label": "Nombre o razón social", "required": true },
+    { "id": "telefono", "type": "phone", "label": "WhatsApp", "required": true, "countryCode": "+51" },
+    { "id": "producto", "type": "select", "label": "Producto", "required": true,
+      "options": ["Producto A", "Producto B", "Producto C"] },
+    { "id": "cantidad", "type": "number", "label": "Cantidad aproximada", "required": true, "min": 1 },
+    { "id": "comentario", "type": "textarea", "label": "¿Algo más que debamos saber?", "placeholder": "Opcional" }
+  ],
+  "thankYou": {
+    "title": "Cotización en camino",
+    "message": "Un asesor te manda el precio por WhatsApp en breve.",
+    "whatsapp": {
+      "enabled": true,
+      "buttonLabel": "Apurar mi cotización",
+      "message": "Hola, soy {{nombre}}. Pedí una cotización de {{cantidad}} de {{producto}}."
+    }
+  }
+}
+</script>
+
+<script src="../../config.js"></script>
+<script src="../../assets/fkforms.js"></script>
+</body>
+</html>
