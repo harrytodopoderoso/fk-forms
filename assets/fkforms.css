@@ -1,8 +1,10 @@
 /* FK Forms — hoja de estilos única (renderer + builder) */
 
 :root{
-  --fk-primary:#0b5fff;
-  --fk-primary-dark:#0a4bcc;
+  --fk-primary:#12255f;
+  --fk-primary-dark:#0c1a45;
+  --fk-gold:#c9961f;
+  --fk-bar:#12255f;
   --fk-radius:14px;
   --fk-ink:#10131a;
   --fk-ink-soft:#5b6475;
@@ -35,7 +37,19 @@ body{
 
 /* ---------- Encabezado ---------- */
 .fk-head{text-align:center;margin-bottom:22px}
-.fk-logo{height:34px;width:auto;margin:0 auto 14px;display:block}
+
+/* Franja oscura para el logo: la marca lleva texto blanco que sobre
+   fondo claro desaparecería. Sangra hasta el borde de la tarjeta. */
+.fk-brandbar{
+  margin:-24px -20px 20px;padding:20px 20px 18px;
+  background:var(--fk-bar);
+  border-radius:var(--fk-radius) var(--fk-radius) 0 0;
+  border-bottom:2px solid var(--fk-gold);
+  text-align:center;
+}
+@media (min-width:600px){ .fk-brandbar{margin:-32px -28px 24px;padding:24px 28px 22px} }
+.fk-brandbar .fk-logo{height:76px;width:auto;margin:0 auto;display:block}
+.fk-logo{height:40px;width:auto;margin:0 auto 14px;display:block}
 .fk-title{margin:0 0 6px;font-size:23px;line-height:1.25;font-weight:700;letter-spacing:-.01em}
 .fk-sub{margin:0;color:var(--fk-ink-soft);font-size:15px}
 
@@ -136,7 +150,9 @@ body{
 .fk-deadline{
   display:flex;gap:8px;align-items:center;justify-content:center;
   margin:-6px 0 18px;padding:9px 12px;border-radius:10px;font-size:13.5px;font-weight:600;
-  background:#fff4f4;border:1px solid #f3cfcf;color:#a3281f;
+  background:color-mix(in srgb, var(--fk-gold) 12%, #fff);
+  border:1px solid color-mix(in srgb, var(--fk-gold) 45%, #fff);
+  color:#8a6410;
 }
 
 /* ---------- Builder ---------- */

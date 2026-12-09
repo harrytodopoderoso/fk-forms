@@ -70,6 +70,8 @@
     var b = CFG.brand || {}, r = document.documentElement.style;
     if (b.primary) r.setProperty("--fk-primary", b.primary);
     if (b.primaryDark) r.setProperty("--fk-primary-dark", b.primaryDark);
+    if (b.gold) r.setProperty("--fk-gold", b.gold);
+    if (b.bar) r.setProperty("--fk-bar", b.bar);
     if (b.radius) r.setProperty("--fk-radius", b.radius);
   }
 
@@ -355,8 +357,13 @@
     }
 
     /* ---------- encabezado ---------- */
+    // El logo va en una franja oscura: la marca lleva texto blanco.
+    if (brand.logo && cfgForm.showLogo !== false) {
+      root.appendChild(el("div", { class: "fk-brandbar" }, [
+        el("img", { class: "fk-logo", src: asset(brand.logo), alt: brand.name || "" })
+      ]));
+    }
     var head = el("div", { class: "fk-head" });
-    if (brand.logo && cfgForm.showLogo !== false) head.appendChild(el("img", { class: "fk-logo", src: asset(brand.logo), alt: brand.name || "" }));
     head.appendChild(el("h1", { class: "fk-title", text: cfgForm.title || "Formulario" }));
     if (cfgForm.subtitle) head.appendChild(el("p", { class: "fk-sub", text: cfgForm.subtitle }));
     root.appendChild(head);

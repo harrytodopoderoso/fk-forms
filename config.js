@@ -17,10 +17,12 @@ window.FK_CONFIG = {
 
   /* 3) Marca */
   brand: {
-    name: "FK",
-    logo: "assets/logo.svg",
-    primary: "#0b5fff",      // color de botones y acentos
-    primaryDark: "#0a4bcc",
+    name: "FK Club Iquitos",
+    logo: "assets/logo.png",
+    primary: "#12255f",      // azul marino de la marca: botones y acentos
+    primaryDark: "#0c1a45",
+    gold: "#c9961f",         // dorado de la marca: detalles
+    bar: "#12255f",          // fondo de la franja donde va el logo
     radius: "14px"
   },
 
