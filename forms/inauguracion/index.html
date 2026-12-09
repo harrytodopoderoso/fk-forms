@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inauguración FK Club Iquitos — 13 de diciembre</title>
+<meta name="description" content="Confirma tu asistencia a la inauguración del FK Club Iquitos. Cupos limitados.">
+<meta name="robots" content="noindex">
+
+<!-- Vista previa al pegar el link en WhatsApp -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Inauguración FK Club Iquitos — 13 de diciembre">
+<meta property="og:description" content="Confirma tu asistencia. Cupos limitados, te escribimos por WhatsApp.">
+<meta property="og:image" content="https://harrytodopoderoso.github.io/fk-forms/assets/og-inauguracion.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://harrytodopoderoso.github.io/fk-forms/forms/inauguracion/">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="stylesheet" href="../../assets/fkforms.css">
+</head>
+<body>
+<main class="fk-wrap"><div id="fk-root"></div></main>
+
+<script type="application/json" id="fk-form">
+{
+  "slug": "inauguracion",
+  "title": "Inauguración FK Club Iquitos",
+  "subtitle": "Domingo 13 de diciembre. Confirma tu asistencia y te mandamos los detalles por WhatsApp.",
+  "submitLabel": "Confirmar mi asistencia",
+  "dedupeBy": "telefono",
+  "closesAt": "2026-12-13T23:59:59-05:00",
+  "closedMessage": "La inauguración ya se realizó. Escríbenos por WhatsApp y te contamos de las próximas fechas.",
+  "fields": [
+    {
+      "id": "nombre",
+      "type": "text",
+      "label": "Nombre y apellido",
+      "required": true,
+      "placeholder": "Ej. María Gonzales"
+    },
+    {
+      "id": "telefono",
+      "type": "phone",
+      "label": "WhatsApp",
+      "required": true,
+      "countryCode": "+51",
+      "help": "Ahí te enviamos la ubicación y la hora."
+    },
+    {
+      "id": "personas",
+      "type": "select",
+      "label": "¿Cuántas personas vienen?",
+      "required": true,
+      "options": ["Solo yo", "2 personas", "3 a 4 personas", "5 a más"]
+    },
+    {
+      "id": "interes",
+      "type": "radio",
+      "label": "¿Qué te gustaría conocer primero?",
+      "required": false,
+      "options": ["Restaurante y piscina", "Canopy y cuatrimotos", "Áreas deportivas", "Todo el club"]
+    }
+  ],
+  "thankYou": {
+    "title": "¡Listo, te esperamos el 13!",
+    "message": "Te escribimos por WhatsApp con la ubicación, la hora y lo que necesitas saber.",
+    "whatsapp": {
+      "enabled": true,
+      "buttonLabel": "Conversemos ahora",
+      "message": "Hola, soy {{nombre}} y confirmé mi asistencia a la inauguración del FK Club Iquitos. Vamos: {{personas}}."
+    }
+  }
+}
+</script>
+
+<script src="../../config.js"></script>
+<script src="../../assets/fkforms.js"></script>
+</body>
+</html>
