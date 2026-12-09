@@ -185,7 +185,7 @@ function guardar(payload, esParcial) {
     valores['ID'] = meta.rid || '';
     campos.forEach(function (c) { valores[etiqueta(c)] = c.value || ''; });
 
-    var fila = cabeceras.map(function (h) { return valores[h] !== undefined ? valores[h] : ''; });
+    var fila = cabeceras.map(function (h) { return sanear(valores[h] !== undefined ? valores[h] : ''); });
 
     // Si ya existe una fila incompleta del mismo lead, se completa en vez de duplicar.
     // Siempre se fija el formato a texto ANTES de escribir, para que nada se evalúe
@@ -208,6 +208,19 @@ function guardar(payload, esParcial) {
   } finally {
     try { lock.releaseLock(); } catch (e) { }
   }
+}
+
+/**
+ * Neutraliza la inyección de fórmulas.
+ * setValues() trata cualquier texto que empiece con "=" como fórmula, sin importar
+ * el formato de la celda. Un lead podría escribir =IMPORTXML(...) y, al abrir tú
+ * la hoja, esa fórmula se ejecutaría con tus permisos y podría filtrar datos.
+ * El apóstrofo inicial es la marca de "esto es texto": no se ve en la celda y
+ * getValues() lo devuelve sin él, así que el dato llega intacto.
+ */
+function sanear(v) {
+  if (typeof v !== 'string' || !v) return v;
+  return /^[=+\-@\t\r]/.test(v) ? "'" + v : v;
 }
 
 function etiqueta(c) {
