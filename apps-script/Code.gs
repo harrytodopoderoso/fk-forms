@@ -159,6 +159,7 @@ function guardar(payload, esParcial) {
     if (faltantes.length) {
       var insertarEn = cabeceras.length - FK.COLS_FIN.length + 1;
       hoja.insertColumnsBefore(insertarEn, faltantes.length);
+      hoja.getRange(1, insertarEn, hoja.getMaxRows(), faltantes.length).setNumberFormat('@');
       hoja.getRange(1, insertarEn, 1, faltantes.length).setValues([faltantes]).setFontWeight('bold');
       cabeceras = hoja.getRange(1, 1, 1, hoja.getLastColumn()).getValues()[0];
     }
@@ -186,18 +187,23 @@ function guardar(payload, esParcial) {
 
     var fila = cabeceras.map(function (h) { return valores[h] !== undefined ? valores[h] : ''; });
 
-    // Si ya existe una fila incompleta del mismo lead, se completa en vez de duplicar
-    if (!esParcial && dupInfo.filaParcial) {
-      hoja.getRange(dupInfo.filaParcial, 1, 1, fila.length).setValues([fila]);
+    // Si ya existe una fila incompleta del mismo lead, se completa en vez de duplicar.
+    // Siempre se fija el formato a texto ANTES de escribir, para que nada se evalúe
+    // como fórmula (teléfonos con "+", o un "=" escrito por el lead).
+    var destino = (!esParcial && dupInfo.filaParcial) ? dupInfo.filaParcial : hoja.getLastRow() + 1;
+    var rango = hoja.getRange(destino, 1, 1, fila.length);
+    rango.setNumberFormat('@');
+    rango.setValues([fila]);
+    if (!dupInfo.filaParcial || esParcial) {
+      if (dupInfo.esDup) rango.setBackground('#fff4e5');
+      if (esParcial) rango.setFontColor('#8a8f99');
     } else {
-      hoja.appendRow(fila);
-      if (dupInfo.esDup) hoja.getRange(hoja.getLastRow(), 1, 1, fila.length).setBackground('#fff4e5');
-      if (esParcial) hoja.getRange(hoja.getLastRow(), 1, 1, fila.length).setFontColor('#8a8f99');
+      rango.setFontColor(null).setBackground(null);
     }
 
     if (!esParcial && !dupInfo.esDup) notificar(ss, ajustes, cfg, slug, meta, campos);
 
-    return { ok: true, duplicado: dupInfo.esDup, fila: hoja.getLastRow() };
+    return { ok: true, duplicado: dupInfo.esDup, fila: destino };
 
   } finally {
     try { lock.releaseLock(); } catch (e) { }
@@ -221,6 +227,9 @@ function asegurarHoja(ss, nombre, campos) {
   hoja.setFrozenRows(1);
   hoja.getRange(1, 1, 1, cab.length).setVerticalAlignment('middle');
   for (var i = 1; i <= cab.length; i++) hoja.setColumnWidth(i, 130);
+  // Todo como texto: si no, un teléfono "+51 9..." se lee como fórmula y sale #ERROR!,
+  // y un valor que empiece con "=" se ejecutaría como fórmula al abrir la hoja.
+  hoja.getRange(1, 1, hoja.getMaxRows(), hoja.getMaxColumns()).setNumberFormat('@');
   return hoja;
 }
 
@@ -485,6 +494,12 @@ function instalar() {
     return 'INDEX(INDIRECT("\'"&$B$3&"\'!A2:Z"),0,MATCH("' + nombre + '",INDIRECT("\'"&$B$3&"\'!A1:Z1"),0))';
   };
   var EST = COL('Estado'), DUP = COL('Duplicado'), FEC = COL('Fecha');
+  // TEXT() usa códigos traducidos ("aaaa" en español), así que la fecha de hoy
+  // se arma a mano para que funcione en cualquier idioma.
+  var ymd = function (dia) {
+    return '(YEAR(' + dia + ')&"-"&RIGHT("0"&MONTH(' + dia + '),2)&"-"&RIGHT("0"&DAY(' + dia + '),2))';
+  };
+  var HOY = ymd('TODAY()'), HACE7 = ymd('TODAY()-6');
 
   r.getRange('A1').setValue('RESUMEN FK FORMS').setFontSize(15).setFontWeight('bold');
   r.getRange('A3').setValue('Pestaña a analizar:').setFontWeight('bold');
@@ -497,8 +512,8 @@ function instalar() {
     ['Respuestas completas', '=IFERROR(COUNTIFS(' + EST + ',"<>Incompleto",' + EST + ',"<>"),0)'],
     ['Abandonos (incompletos)', '=IFERROR(COUNTIF(' + EST + ',"Incompleto"),0)'],
     ['Duplicados', '=IFERROR(COUNTIF(' + DUP + ',"Sí*"),0)'],
-    ['Respuestas de hoy', '=IFERROR(SUMPRODUCT(--(' + FEC + '=TEXT(TODAY(),"yyyy-mm-dd"))),0)'],
-    ['Respuestas últimos 7 días', '=IFERROR(SUMPRODUCT(--(' + FEC + '<>""),--(' + FEC + '>=TEXT(TODAY()-6,"yyyy-mm-dd"))),0)'],
+    ['Respuestas de hoy', '=IFERROR(SUMPRODUCT(--(' + FEC + '=' + HOY + ')),0)'],
+    ['Respuestas últimos 7 días', '=IFERROR(SUMPRODUCT(--(' + FEC + '<>""),--(' + FEC + '>=' + HACE7 + ')),0)'],
     ['Tasa de finalización', '=IFERROR(B6/(B6+B7),0)']
   ];
   r.getRange(6, 1, filas.length, 2).setValues(filas);
@@ -511,6 +526,14 @@ function instalar() {
     'label D \'Campaña\', count(D) \'Respuestas\'",1),"Aún no hay datos")'
   );
   r.setColumnWidth(1, 250); r.setColumnWidth(2, 150);
+
+  // La hoja vacía que crea Google por defecto solo estorba
+  ['Hoja 1', 'Hoja1', 'Sheet1', 'Hoja de cálculo'].forEach(function (n) {
+    var h = ss.getSheetByName(n);
+    if (h && h.getLastRow() === 0 && ss.getSheets().length > 1) {
+      try { ss.deleteSheet(h); } catch (e) { }
+    }
+  });
 
   ss.setActiveSheet(a);
   var aviso = 'FK Forms instalado ✅\n\n' +

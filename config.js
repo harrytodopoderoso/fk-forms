@@ -9,11 +9,11 @@ window.FK_CONFIG = {
         La obtienes al desplegar apps-script/Code.gs.
         Mientras esté vacía, los formularios funcionan en "modo prueba":
         validan y muestran el agradecimiento, pero no guardan nada. */
-  appsScriptUrl: "",
+  appsScriptUrl: "https://script.google.com/macros/s/AKfycbzITXoS_1uCMQwhtVk5eOCzA1PQX6kz0yRvSGorc5TwopZrf3yoZaWQDmfmrwemQnR4/exec",
 
   /* 2) WhatsApp al que llega el lead cuando toca "Conversemos".
         Formato internacional sin + ni espacios. Perú = 51. */
-  whatsappNumber: "51999888777",
+  whatsappNumber: "51922355608",
 
   /* 3) Marca */
   brand: {
